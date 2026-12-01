@@ -50,6 +50,10 @@ export function Layout() {
       </aside>
 
       <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
+          <Logo className="size-7" />
+          <span className="font-semibold tracking-tight">ZeroFitness</span>
+        </div>
         {storageError && (
           <div className="mx-auto max-w-3xl px-4 pt-4 md:px-8">
             <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
