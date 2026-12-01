@@ -7,11 +7,11 @@ import type {
   Supplement,
   SupplementDraft,
 } from '../types/supplement';
-import { createEmptyData, storage } from '../services/storage';
+import { createEmptyData, type StorageAdapter } from '../services/storage';
 import { roundAmount, statusOf, type IntakeStatus } from '../lib/intake';
 import { AppDataContext, type AppDataContextValue } from './AppDataContext';
 
-const STORAGE_ERROR = 'Änderungen konnten nicht gespeichert werden. Prüfe, ob der Browser-Speicher voll oder blockiert ist.';
+const STORAGE_ERROR = 'Änderungen konnten nicht gespeichert werden. Prüfe deine Verbindung oder den Browser-Speicher und lade die Seite neu.';
 
 function buildSchedules(supplementId: string, drafts: ScheduleDraft[], existing: IntakeSchedule[]): IntakeSchedule[] {
   return drafts.map((draft) => {
@@ -26,34 +26,35 @@ function buildSchedules(supplementId: string, drafts: ScheduleDraft[], existing:
   });
 }
 
-export function AppDataProvider({ children }: { children: ReactNode }) {
+export function AppDataProvider({ adapter, children }: { adapter: StorageAdapter; children: ReactNode }) {
   const [data, setData] = useState<AppData>(createEmptyData);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const dataRef = useRef<AppData>(data);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   const commit = useCallback((next: AppData) => {
     dataRef.current = next;
     setData(next);
   }, []);
 
-  const persist = useCallback(async (operation: () => Promise<void>) => {
-    try {
-      await operation();
-    } catch {
+  const persist = useCallback((operation: () => Promise<void>) => {
+    const next = queueRef.current.then(operation).catch(() => {
       setStorageError(STORAGE_ERROR);
-    }
+    });
+    queueRef.current = next;
+    return next;
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    storage
+    adapter
       .loadAll()
       .then((loaded) => {
         if (!cancelled) commit(loaded);
       })
       .catch(() => {
-        if (!cancelled) setStorageError('Gespeicherte Daten konnten nicht geladen werden.');
+        if (!cancelled) setStorageError('Gespeicherte Daten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.');
       })
       .finally(() => {
         if (!cancelled) setReady(true);
@@ -61,7 +62,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [commit]);
+  }, [adapter, commit]);
 
   const createSupplement = useCallback(
     async (draft: SupplementDraft, scheduleDrafts: ScheduleDraft[]) => {
@@ -74,12 +75,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         schedules: [...current.schedules, ...schedules],
       });
       await persist(async () => {
-        await storage.upsertSupplement(supplement);
-        await storage.upsertSchedules(schedules);
+        await adapter.upsertSupplement(supplement);
+        await adapter.upsertSchedules(schedules);
       });
       return supplement;
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const updateSupplement = useCallback(
@@ -100,12 +101,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         logs: current.logs.filter((l) => !removedSet.has(l.schedule_id)),
       });
       await persist(async () => {
-        await storage.upsertSupplement(supplement);
-        if (removedIds.length > 0) await storage.deleteSchedules(removedIds);
-        await storage.upsertSchedules(schedules);
+        await adapter.upsertSupplement(supplement);
+        if (removedIds.length > 0) await adapter.deleteSchedules(removedIds);
+        await adapter.upsertSchedules(schedules);
       });
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const setSupplementActive = useCallback(
@@ -115,9 +116,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!existing || existing.is_active === active) return;
       const supplement = { ...existing, is_active: active };
       commit({ ...current, supplements: current.supplements.map((s) => (s.id === id ? supplement : s)) });
-      await persist(() => storage.upsertSupplement(supplement));
+      await persist(() => adapter.upsertSupplement(supplement));
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const deleteSupplement = useCallback(
@@ -129,9 +130,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         schedules: current.schedules.filter((s) => s.supplement_id !== id),
         logs: current.logs.filter((l) => l.supplement_id !== id),
       });
-      await persist(() => storage.deleteSupplement(id));
+      await persist(() => adapter.deleteSupplement(id));
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const setIntakeStatus = useCallback(
@@ -170,11 +171,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         logs: existingLog ? current.logs.map((l) => (l.id === log.id ? log : l)) : [...current.logs, log],
       });
       await persist(async () => {
-        await storage.upsertLog(log);
-        if (nextSupplement !== supplement) await storage.upsertSupplement(nextSupplement);
+        await adapter.upsertLog(log);
+        if (nextSupplement !== supplement) await adapter.upsertSupplement(nextSupplement);
       });
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const setTrainingDay = useCallback(
@@ -184,25 +185,25 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (active) days.add(date);
       else days.delete(date);
       commit({ ...current, training_days: [...days].sort() });
-      await persist(() => storage.setTrainingDay(date, active));
+      await persist(() => adapter.setTrainingDay(date, active));
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
-  const exportBackup = useCallback(() => storage.exportBackup(), []);
+  const exportBackup = useCallback(() => adapter.exportBackup(), [adapter]);
 
   const replaceAll = useCallback(
     async (next: AppData) => {
       commit(next);
-      await persist(() => storage.replaceAll(next));
+      await persist(() => adapter.replaceAll(next));
     },
-    [commit, persist],
+    [adapter, commit, persist],
   );
 
   const resetAll = useCallback(async () => {
     commit(createEmptyData());
-    await persist(() => storage.clear());
-  }, [commit, persist]);
+    await persist(() => adapter.clear());
+  }, [adapter, commit, persist]);
 
   const dismissStorageError = useCallback(() => setStorageError(null), []);
 

@@ -127,3 +127,25 @@ export function backupFileName(date: string): string {
 export function serializeBackup(backup: BackupData): string {
   return JSON.stringify(backup, null, 2);
 }
+
+export function withFreshIds(data: AppData): AppData {
+  const supplementIds = new Map(data.supplements.map((s) => [s.id, crypto.randomUUID()]));
+  const scheduleIds = new Map(data.schedules.map((s) => [s.id, crypto.randomUUID()]));
+  const schedules = data.schedules
+    .filter((s) => supplementIds.has(s.supplement_id))
+    .map((s) => ({ ...s, id: scheduleIds.get(s.id) as string, supplement_id: supplementIds.get(s.supplement_id) as string }));
+  const logs = data.logs
+    .filter((l) => scheduleIds.has(l.schedule_id) && supplementIds.has(l.supplement_id))
+    .map((l) => ({
+      ...l,
+      id: crypto.randomUUID(),
+      schedule_id: scheduleIds.get(l.schedule_id) as string,
+      supplement_id: supplementIds.get(l.supplement_id) as string,
+    }));
+  return {
+    supplements: data.supplements.map((s) => ({ ...s, id: supplementIds.get(s.id) as string })),
+    schedules,
+    logs,
+    training_days: data.training_days,
+  };
+}

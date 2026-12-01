@@ -26,13 +26,20 @@ Stack: React, TypeScript, Vite, Tailwind CSS v4, React Router (HashRouter), luci
 | `src/components/`, `src/pages/` | UI |
 | `supabase/schema.sql` | Tabellen und RLS-Policies für einen späteren `SupabaseAdapter` |
 
-## Supabase-Anbindung (später)
+## Supabase (Cloud-Sync)
 
-1. `supabase/schema.sql` im Supabase-Projekt ausführen.
-2. `SupabaseAdapter implements StorageAdapter` in `src/services/storage/` anlegen.
-3. In `src/services/storage/index.ts` den exportierten `storage` austauschen.
+Ohne Umgebungsvariablen läuft die App rein lokal (`LocalStorageAdapter`). Mit Variablen erscheint ein Login (E-Mail + Passwort) mit der Option „Lokal ohne Account weiternutzen“; angemeldete Nutzer arbeiten über den `SupabaseAdapter`. Lokale Daten werden beim ersten Login pro Konto optional übernommen.
 
-Feldnamen sind bereits snake_case wie in Postgres. Der Anon-Key ist öffentlich und darf über `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` als Repository-Variablen in den Build; `service_role`-Keys gehören nie in dieses Repo.
+1. `supabase/schema.sql` im SQL-Editor des Supabase-Projekts ausführen.
+2. Lokal eine `.env` anlegen (wird nicht eingecheckt):
+   ```
+   VITE_SUPABASE_URL=https://<projekt>.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   ```
+3. Für das Deployment dieselben Werte als Repository-Secrets `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` hinterlegen.
+4. In Supabase unter Authentication → URL Configuration die Site URL `https://teamzeroapps.github.io/ZeroFitness/` und zusätzlich `http://localhost:5173/` als Redirect-URL eintragen.
+
+Der Publishable Key ist für den Browser gedacht; der Zugriff ist über Row Level Security auf `user_id = auth.uid()` beschränkt. Secret- oder `service_role`-Keys gehören nie in dieses Repo.
 
 ## Deployment (GitHub Pages)
 

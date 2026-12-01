@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { CircleCheck, Database, Download, Lock, Mail, Sparkles, Trash, TriangleExclamationPoint, Upload } from 'lucide-react';
+import { CircleCheck, Cloud, Database, Download, HardDrive, Lock, LogIn, LogOut, Mail, Sparkles, Trash, TriangleExclamationPoint, Upload } from 'lucide-react';
 import { useAppData } from '../state/useAppData';
+import { useAuth } from '../state/useAuth';
 import { formatDayMonth, formatWeekdayShort, parseDateKey, todayKey } from '../lib/dates';
 import { STREAK_THRESHOLD, adherenceSeries, averageRatio, buildIndex, currentStreak, type DaySeriesEntry } from '../lib/intake';
 import { formatPercent } from '../lib/labels';
@@ -42,6 +43,9 @@ function SummaryValue({ label, ratio }: { label: string; ratio: number | null })
 
 export function HistoryPage() {
   const { data, exportBackup, replaceAll, resetAll } = useAppData();
+  const { configured, user, signOut, requestLogin } = useAuth();
+  const cloud = user !== null;
+  const scope = cloud ? 'in deinem Konto' : 'auf diesem Gerät';
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, setPending] = useState<PendingAction>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -98,7 +102,7 @@ export function HistoryPage() {
   const confirmTexts = {
     import: {
       title: 'Backup importieren?',
-      message: 'Alle aktuellen Daten auf diesem Gerät werden durch das Backup ersetzt.',
+      message: `Alle aktuellen Daten ${scope} werden durch das Backup ersetzt.`,
       label: 'Importieren',
     },
     demo: {
@@ -108,7 +112,7 @@ export function HistoryPage() {
     },
     reset: {
       title: 'Alle Daten löschen?',
-      message: 'Supplements, Einnahmezeiten, Verlauf und Trainingstage werden dauerhaft von diesem Gerät gelöscht.',
+      message: `Supplements, Einnahmezeiten, Verlauf und Trainingstage werden ${scope} dauerhaft gelöscht.`,
       label: 'Alles löschen',
     },
   } as const;
@@ -203,6 +207,39 @@ export function HistoryPage() {
 
         <h2 className="pt-4 text-lg font-semibold tracking-tight">Daten & Einstellungen</h2>
 
+        <Card className="flex flex-wrap items-center gap-3 p-4">
+          <span
+            className={`flex size-10 items-center justify-center rounded-xl ${
+              cloud ? 'bg-emerald-500/15 text-emerald-300' : 'bg-surface-2 text-muted'
+            }`}
+          >
+            {cloud ? <Cloud className="size-5" aria-hidden /> : <HardDrive className="size-5" aria-hidden />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{cloud ? 'Cloud verbunden' : 'Lokal gespeichert'}</p>
+            <p className="truncate text-xs text-muted">
+              {cloud
+                ? `Angemeldet als ${user.email ?? 'unbekannt'} · Synchronisiert auf allen Geräten`
+                : configured
+                  ? 'Ohne Konto. Melde dich an, um geräteübergreifend zu synchronisieren.'
+                  : 'Ohne Konto. Cloud-Sync ist in dieser Version nicht eingerichtet.'}
+            </p>
+          </div>
+          {cloud ? (
+            <Button onClick={() => signOut()} className="w-full sm:w-auto">
+              <LogOut className="size-4" aria-hidden />
+              Abmelden
+            </Button>
+          ) : (
+            configured && (
+              <Button variant="primary" onClick={requestLogin} className="w-full sm:w-auto">
+                <LogIn className="size-4" aria-hidden />
+                Anmelden
+              </Button>
+            )
+          )}
+        </Card>
+
         {notice && (
           <div
             role="status"
@@ -254,7 +291,7 @@ export function HistoryPage() {
             <Trash className="size-5 text-rose-400" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Alle Daten löschen</p>
-              <p className="text-xs text-muted">Setzt die App auf diesem Gerät vollständig zurück.</p>
+              <p className="text-xs text-muted">Löscht alle Daten {scope}.</p>
             </div>
             <Button variant="danger" onClick={() => setPending({ kind: 'reset' })} className="w-full sm:w-auto">
               Löschen
@@ -266,7 +303,9 @@ export function HistoryPage() {
           <div className="flex items-start gap-3 p-4">
             <Lock className="mt-0.5 size-5 text-emerald-400" aria-hidden />
             <p className="text-sm text-muted">
-              Deine Daten werden ausschließlich lokal in diesem Browser gespeichert. Kein Konto, keine Werbung, kein Tracking.
+              {cloud
+                ? 'Deine Daten liegen in deinem Konto und sind per Row Level Security nur für dich zugänglich. Keine Werbung, kein Tracking.'
+                : 'Deine Daten werden ausschließlich lokal in diesem Browser gespeichert. Kein Konto, keine Werbung, kein Tracking.'}
             </p>
           </div>
           <a

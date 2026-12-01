@@ -39,3 +39,31 @@ export function formatPercent(ratio: number): string {
 export function formatDays(days: number): string {
   return days === 1 ? '1 Tag' : `${formatNumber(days)} Tage`;
 }
+
+export const CATEGORY_COLORS: Record<SupplementCategory, string> = {
+  performance: '#8b5cf6',
+  health: '#34d399',
+  recovery: '#22d3ee',
+  focus: '#fbbf24',
+};
+
+const COMPACT_UNITS: Record<string, string> = {
+  g: 'g',
+  mg: 'mg',
+  'µg': 'µg',
+  ml: 'ml',
+  kapseln: 'Kaps.',
+  kapsel: 'Kaps.',
+  tabletten: 'Tabl.',
+  tablette: 'Tabl.',
+  tropfen: 'Tr.',
+  scoop: 'Scoop',
+  ie: 'IE',
+};
+
+export function formatCompactDose(amount: number, unit: string): string {
+  const key = unit.trim().toLowerCase();
+  const short = COMPACT_UNITS[key] ?? unit.trim();
+  const attached = key === 'g' || key === 'mg' || key === 'µg' || key === 'ml';
+  return attached ? `${formatNumber(amount)}${short}` : `${formatNumber(amount)} ${short}`;
+}

@@ -1,7 +1,9 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { CalendarCheck, ChartColumn, Package, X, type LucideIcon } from 'lucide-react';
 import { useAppData } from '../state/useAppData';
+import { useAuth } from '../state/useAuth';
 import { Logo } from './Logo';
+import { SyncStatus } from './SyncStatus';
 
 interface NavItem {
   to: string;
@@ -17,6 +19,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 export function Layout() {
   const { storageError, dismissStorageError } = useAppData();
+  const { user } = useAuth();
 
   return (
     <div className="min-h-dvh md:flex">
@@ -42,17 +45,20 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <p className="mt-auto px-2 text-xs leading-relaxed text-faint">
-          Simple. Zero Costs. Yours.
-          <br />
-          Daten bleiben lokal auf diesem Gerät.
-        </p>
+        <div className="mt-auto space-y-3 px-2">
+          <SyncStatus />
+          {user?.email && <p className="truncate text-xs text-muted">{user.email}</p>}
+          <p className="text-xs leading-relaxed text-faint">Simple. Zero Costs. Yours.</p>
+        </div>
       </aside>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <Logo className="size-7" />
           <span className="font-semibold tracking-tight">ZeroFitness</span>
+          <span className="ml-auto">
+            <SyncStatus compact />
+          </span>
         </div>
         {storageError && (
           <div className="mx-auto max-w-3xl px-4 pt-4 md:px-8">
